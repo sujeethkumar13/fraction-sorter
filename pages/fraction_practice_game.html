@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fraction Practice Game - Fraction Sorter</title>
+    <link rel="stylesheet" href="../css/main.css" />
+    <link rel="manifest" href="../public/manifest.json" />
+    <style>
+        .beaker-container {
+            perspective: 1000px;
+            transform-style: preserve-3d;
+        }
+        
+        .beaker {
+            width: 120px;
+            height: 180px;
+            background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+            border: 3px solid #1976d2;
+            border-radius: 15px 15px 25px 25px;
+            position: relative;
+            cursor: grab;
+            transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            transform-style: preserve-3d;
+            box-shadow: 0 8px 25px rgba(25, 118, 210, 0.3);
+        }
+        
+        .beaker:hover {
+            transform: translateY(-5px) rotateX(5deg);
+            box-shadow: 0 12px 35px rgba(25, 118, 210, 0.4);
+        }
+        
+        .beaker.dragging {
+            cursor: grabbing;
+            transform: scale(1.1) rotateZ(5deg);
+            z-index: 1000;
+            opacity: 0.9;
+        }
+        
+        .beaker-liquid {
+            position: absolute;
+            bottom: 8px;
+            left: 8px;
+            right: 8px;
+            border-radius: 8px 8px 20px 20px;
+            transition: all 0.4s ease;
+            background: linear-gradient(180deg, #4fc3f7 0%, #29b6f6 50%, #0288d1 100%);
+            box-shadow: inset 0 2px 8px rgba(0,0,0,0.2);
+        }
+        
+        .beaker-fraction {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 24px;
+            font-weight: bold;
+            color: #1565c0;
+            text-shadow: 0 2px 4px rgba(255,255,255,0.8);
+        }
+        
+        .drop-zone {
+            min-height: 220px;
+            border: 3px dashed #90caf9;
+            border-radius: 15px;
+            background: linear-gradient(135deg, #f3e5f5 0%, #e1bee7 100%);
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            margin-bottom: 16px;
+        }
+        
+        .drop-zone:last-child {
+            margin-bottom: 0;
+        }
+        
+        .drop-zone.drag-over {
+            border-color: #4caf50;
+            background: linear-gradient(135deg, #e8f5e8 0%, #c8e6c9 100%);
+            transform: scale(1.02);
+        }
+        
+        .drop-zone.filled {
+            border-color: #2196f3;
+            background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+        }
+        
+        .drop-zone-label {
+            position: absolute;
+            top: 10px;
+            left: 15px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #7b1fa2;
+            background: rgba(255,255,255,0.9);
+            padding: 4px 8px;
+            border-radius: 6px;
+        }
+        
+        .success-indicator {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #4caf50 0%, #66bb6a 100%);
+            color: white;
+            padding: 30px 40px;
+            border-radius: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            box-shadow: 0 15px 35px rgba(76, 175, 80, 0.4);
+            z-index: 2000;
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(0.5);
+            transition: all 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+        
+        .success-indicator.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+        
+        .error-indicator {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #f44336 0%, #ef5350 100%);
+            color: white;
+            padding: 30px 40px;
+            border-radius: 20px;
+            font-size: 20px;
+            font-weight: bold;
+            box-shadow: 0 15px 35px rgba(244, 67, 54, 0.4);
+            z-index: 2000;
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(0.5);
+            transition: all 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+        
+        .error-indicator.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+        
+        .error-shake {
+            animation: shake 0.5s ease-in-out;
+        }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+        
+        .celebration-confetti {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1500;
+        }
+        
+        .confetti-piece {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #ff5722;
+            animation: confetti-fall 3s linear infinite;
+        }
+        
+        @keyframes confetti-fall {
+            0% {
+                transform: translateY(-100vh) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(100vh) rotate(360deg);
+                opacity: 0;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .beaker {
+                width: 90px;
+                height: 140px;
+            }
+            
+            .beaker-fraction {
+                font-size: 18px;
+                top: 15px;
+            }
+            
+            .drop-zone {
+                min-height: 180px;
+                margin-bottom: 12px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 min-h-screen">
+    <header class="bg-white shadow-soft border-b border-blue-100">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-gradient-to-br from-primary to-primary-600 rounded-lg flex items-center justify-center">
+                        <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2L2 7v10c0 5.55 3.84 9.74 9 11 5.16-1.26 9-5.45 9-11V7l-10-5z"/>
+                            <path d="M8 11h8v2H8z"/>
+                            <path d="M10 7h4v2h-4z"/>
+                            <path d="M9 15h6v2H9z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-heading font-heading-bold text-text-primary">Fraction Sorter</h1>
+                        <p class="text-sm text-text-secondary">Interactive Learning Tool</p>
+                    </div>
+                </div>
+                
+                <nav class="hidden md:flex items-center space-x-6">
+                    <a href="fraction_practice_game.html" class="text-primary font-medium border-b-2 border-primary pb-1">Practice Game</a>
+                </nav>
+                
+                <button type="button" class="md:hidden p-2 rounded-lg hover:bg-gray-100 transition-colors" aria-label="Open menu" title="Open menu">
+                    <svg class="w-6 h-6 text-text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <section class="bg-white rounded-xl shadow-soft p-6 mb-8 border border-blue-100">
+            <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-2">
+                        <label for="fractionSet" class="text-sm font-medium text-text-primary">Fraction Set:</label>
+                        <select id="fractionSet" class="input-field w-64 text-sm">
+                            <optgroup label="Basic Sets">
+                                <option value="basic1">Basic Set 1 (1/2, 1/3, 1/4, 2/3)</option>
+                                <option value="basic2">Basic Set 2 (1/5, 2/5, 3/5, 4/5)</option>
+                                <option value="basic3">Basic Set 3 (1/6, 1/3, 1/2, 2/3)</option>
+                                <option value="basic4">Basic Set 4 (1/8, 1/4, 3/8, 1/2)</option>
+                                <option value="basic5">Basic Set 5 (1/10, 3/10, 7/10, 9/10)</option>
+                            </optgroup>
+                            <optgroup label="Mixed Fractions">
+                                <option value="mixed1">Mixed Set 1 (3/4, 1/2, 5/8, 2/3)</option>
+                                <option value="mixed2">Mixed Set 2 (5/6, 3/4, 7/8, 4/5)</option>
+                                <option value="mixed3">Mixed Set 3 (2/3, 5/9, 7/12, 3/8)</option>
+                                <option value="mixed4">Mixed Set 4 (11/16, 7/10, 9/14, 5/8)</option>
+                                <option value="mixed5">Mixed Set 5 (13/15, 8/9, 11/12, 17/18)</option>
+                            </optgroup>
+                            <optgroup label="Decimal Equivalents">
+                                <option value="decimal1">Decimal Set 1 (0.75, 0.5, 0.25, 0.6)</option>
+                                <option value="decimal2">Decimal Set 2 (0.8, 0.625, 0.4, 0.125)</option>
+                                <option value="decimal3">Decimal Set 3 (0.9, 0.7, 0.3, 0.1)</option>
+                                <option value="decimal4">Decimal Set 4 (0.875, 0.6, 0.35, 0.15)</option>
+                            </optgroup>
+                            <optgroup label="Advanced Sets">
+                                <option value="advanced1">Advanced Set 1 (7/8, 3/5, 4/7, 5/9)</option>
+                                <option value="advanced2">Advanced Set 2 (11/13, 8/11, 9/16, 7/15)</option>
+                                <option value="advanced3">Advanced Set 3 (13/17, 11/15, 19/25, 23/30)</option>
+                                <option value="advanced4">Advanced Set 4 (17/19, 29/35, 31/40, 37/45)</option>
+                            </optgroup>
+                            <optgroup label="Challenge Mode">
+                                <option value="challenge1">Challenge Set 1 (11/12, 7/9, 5/7, 8/11)</option>
+                                <option value="challenge2">Challenge Set 2 (23/25, 19/21, 17/20, 29/33)</option>
+                                <option value="challenge3">Challenge Set 3 (41/44, 37/40, 43/48, 47/52)</option>
+                                <option value="challenge4">Challenge Set 4 (59/64, 53/58, 61/67, 71/78)</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="flex items-center space-x-3">
+                    <button id="resetBtn" class="btn-secondary flex items-center space-x-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                        </svg>
+                        <span>Reset</span>
+                    </button>
+                    
+                    <button id="newSetBtn" class="btn-primary flex items-center space-x-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+                        </svg>
+                        <span>New Set</span>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                <div class="flex items-start space-x-3">
+                    <svg class="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                    </svg>
+                    <div>
+                        <h3 class="text-sm font-semibold text-blue-900 mb-1">How to Play:</h3>
+                        <p class="text-sm text-blue-800">Drag the fraction beakers to arrange them in <strong>descending order</strong> (largest to smallest). Watch the liquid levels for visual hints!</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="space-y-8">
+            <div class="bg-white rounded-xl shadow-soft p-6 border border-blue-100">
+                <h2 class="text-lg font-heading font-heading-semibold text-text-primary mb-6 flex items-center">
+                    <svg class="w-5 h-5 text-primary mr-2" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                    </svg>
+                    Fraction Beakers
+                </h2>
+                
+                <div id="beakerContainer" class="grid grid-cols-2 sm:grid-cols-4 gap-6 justify-items-center">
+                    </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-soft p-6 border border-blue-100">
+                <h2 class="text-lg font-heading font-heading-semibold text-text-primary mb-6 flex items-center">
+                    <svg class="w-5 h-5 text-secondary mr-2" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.1 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/>
+                    </svg>
+                    Arrange in Descending Order
+                </h2>
+                
+                <div id="dropZoneContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    </div>
+            </div>
+        </section>
+
+        <section class="mt-8 bg-white rounded-xl shadow-soft p-6 border border-blue-100">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-8 h-8 bg-accent rounded-full flex items-center justify-center">
+                        <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-semibold text-text-primary">Progress</h3>
+                        <p id="progressText" class="text-xs text-text-secondary">Drag fractions to start</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center space-x-2">
+                    <span class="text-sm text-text-secondary">Attempts:</span>
+                    <span id="attemptCounter" class="text-lg font-bold text-primary">0</span>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div id="successIndicator" class="success-indicator">
+        <div class="flex items-center space-x-3">
+            <svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+            </svg>
+            <span>Excellent! Perfect Order!</span>
+        </div>
+    </div>
+
+    <div id="errorIndicator" class="error-indicator">
+        <div class="flex items-center space-x-3">
+            <svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+            </svg>
+            <span id="errorMessage">Oops! Try again - Check the order!</span>
+        </div>
+    </div>
+
+    <div id="celebrationConfetti" class="celebration-confetti"></div>
+
+    <script>
+        // Expanded fraction sets data with more examples in each category
+        const fractionSets = {
+            // Basic Sets (5 sets)
+            basic1: [
+                { fraction: '1/2', decimal: 0.5 },
+                { fraction: '1/3', decimal: 0.333 },
+                { fraction: '1/4', decimal: 0.25 },
+                { fraction: '2/3', decimal: 0.667 }
+            ],
+            basic2: [
+                { fraction: '1/5', decimal: 0.2 },
+                { fraction: '2/5', decimal: 0.4 },
+                { fraction: '3/5', decimal: 0.6 },
+                { fraction: '4/5', decimal: 0.8 }
+            ],
+            basic3: [
+                { fraction: '1/6', decimal: 0.167 },
+                { fraction: '1/3', decimal: 0.333 },
+                { fraction: '1/2', decimal: 0.5 },
+                { fraction: '2/3', decimal: 0.667 }
+            ],
+            basic4: [
+                { fraction: '1/8', decimal: 0.125 },
+                { fraction: '1/4', decimal: 0.25 },
+                { fraction: '3/8', decimal: 0.375 },
+                { fraction: '1/2', decimal: 0.5 }
+            ],
+            basic5: [
+                { fraction: '1/10', decimal: 0.1 },
+                { fraction: '3/10', decimal: 0.3 },
+                { fraction: '7/10', decimal: 0.7 },
+                { fraction: '9/10', decimal: 0.9 }
+            ],
+
+            // Mixed Fractions (5 sets)
+            mixed1: [
+                { fraction: '3/4', decimal: 0.75 },
+                { fraction: '1/2', decimal: 0.5 },
+                { fraction: '5/8', decimal: 0.625 },
+                { fraction: '2/3', decimal: 0.667 }
+            ],
+            mixed2: [
+                { fraction: '5/6', decimal: 0.833 },
+                { fraction: '3/4', decimal: 0.75 },
+                { fraction: '7/8', decimal: 0.875 },
+                { fraction: '4/5', decimal: 0.8 }
+            ],
+            mixed3: [
+                { fraction: '2/3', decimal: 0.667 },
+                { fraction: '5/9', decimal: 0.556 },
+                { fraction: '7/12', decimal: 0.583 },
+                { fraction: '3/8', decimal: 0.375 }
+            ],
+            mixed4: [
+                { fraction: '11/16', decimal: 0.688 },
+                { fraction: '7/10', decimal: 0.7 },
+                { fraction: '9/14', decimal: 0.643 },
+                { fraction: '5/8', decimal: 0.625 }
+            ],
+            mixed5: [
+                { fraction: '13/15', decimal: 0.867 },
+                { fraction: '8/9', decimal: 0.889 },
+                { fraction: '11/12', decimal: 0.917 },
+                { fraction: '17/18', decimal: 0.944 }
+            ],
+
+            // Decimal Equivalents (4 sets)
+            decimal1: [
+                { fraction: '0.75', decimal: 0.75 },
+                { fraction: '0.5', decimal: 0.5 },
+                { fraction: '0.25', decimal: 0.25 },
+                { fraction: '0.6', decimal: 0.6 }
+            ],
+            decimal2: [
+                { fraction: '0.8', decimal: 0.8 },
+                { fraction: '0.625', decimal: 0.625 },
+                { fraction: '0.4', decimal: 0.4 },
+                { fraction: '0.125', decimal: 0.125 }
+            ],
+            decimal3: [
+                { fraction: '0.9', decimal: 0.9 },
+                { fraction: '0.7', decimal: 0.7 },
+                { fraction: '0.3', decimal: 0.3 },
+                { fraction: '0.1', decimal: 0.1 }
+            ],
+            decimal4: [
+                { fraction: '0.875', decimal: 0.875 },
+                { fraction: '0.6', decimal: 0.6 },
+                { fraction: '0.35', decimal: 0.35 },
+                { fraction: '0.15', decimal: 0.15 }
+            ],
+
+            // Advanced Sets (4 sets)
+            advanced1: [
+                { fraction: '7/8', decimal: 0.875 },
+                { fraction: '3/5', decimal: 0.6 },
+                { fraction: '4/7', decimal: 0.571 },
+                { fraction: '5/9', decimal: 0.556 }
+            ],
+            advanced2: [
+                { fraction: '11/13', decimal: 0.846 },
+                { fraction: '8/11', decimal: 0.727 },
+                { fraction: '9/16', decimal: 0.563 },
+                { fraction: '7/15', decimal: 0.467 }
+            ],
+            advanced3: [
+                { fraction: '13/17', decimal: 0.765 },
+                { fraction: '11/15', decimal: 0.733 },
+                { fraction: '19/25', decimal: 0.76 },
+                { fraction: '23/30', decimal: 0.767 }
+            ],
+            advanced4: [
+                { fraction: '17/19', decimal: 0.895 },
+                { fraction: '29/35', decimal: 0.829 },
+                { fraction: '31/40', decimal: 0.775 },
+                { fraction: '37/45', decimal: 0.822 }
+            ],
+
+            // Challenge Mode (4 sets)
+            challenge1: [
+                { fraction: '11/12', decimal: 0.917 },
+                { fraction: '7/9', decimal: 0.778 },
+                { fraction: '5/7', decimal: 0.714 },
+                { fraction: '8/11', decimal: 0.727 }
+            ],
+            challenge2: [
+                { fraction: '23/25', decimal: 0.92 },
+                { fraction: '19/21', decimal: 0.905 },
+                { fraction: '17/20', decimal: 0.85 },
+                { fraction: '29/33', decimal: 0.879 }
+            ],
+            challenge3: [
+                { fraction: '41/44', decimal: 0.932 },
+                { fraction: '37/40', decimal: 0.925 },
+                { fraction: '43/48', decimal: 0.896 },
+                { fraction: '47/52', decimal: 0.904 }
+            ],
+            challenge4: [
+                { fraction: '59/64', decimal: 0.922 },
+                { fraction: '53/58', decimal: 0.914 },
+                { fraction: '61/67', decimal: 0.910 },
+                { fraction: '71/78', decimal: 0.910 }
+            ]
+        };
+
+        // Category mapping for random set selection
+        const setCategories = {
+            basic: ['basic1', 'basic2', 'basic3', 'basic4', 'basic5'],
+            mixed: ['mixed1', 'mixed2', 'mixed3', 'mixed4', 'mixed5'],
+            decimal: ['decimal1', 'decimal2', 'decimal3', 'decimal4'],
+            advanced: ['advanced1', 'advanced2', 'advanced3', 'advanced4'],
+            challenge: ['challenge1', 'challenge2', 'challenge3', 'challenge4']
+        };
+
+        let currentSet = 'basic1';
+        let draggedElement = null;
+        let attemptCount = 0;
+        let isGameComplete = false;
+
+        // Error messages for better feedback
+        const errorMessages = [
+            "Oops! Try again - Check the order!",
+            "Not quite right! Look at the liquid levels for hints.",
+            "Close, but not perfect! Compare the fractions carefully.",
+            "Keep trying! Remember: largest to smallest.",
+            "Almost there! Double-check your arrangement."
+        ];
+
+        // Get current set category
+        function getCurrentCategory() {
+            for (const [category, sets] of Object.entries(setCategories)) {
+                if (sets.includes(currentSet)) {
+                    return category;
+                }
+            }
+            return 'basic'; // fallback
+        }
+
+        // Get random set from same category
+        function getRandomSetFromCategory(category) {
+            const setsInCategory = setCategories[category];
+            const randomIndex = Math.floor(Math.random() * setsInCategory.length);
+            return setsInCategory[randomIndex];
+        }
+
+        // Initialize game
+        function initGame() {
+            generateBeakers();
+            generateDropZones();
+            updateProgress();
+            attemptCount = 0;
+            isGameComplete = false;
+            document.getElementById('attemptCounter').textContent = attemptCount;
+        }
+
+        // Generate beaker elements with shuffling
+        function generateBeakers() {
+            const container = document.getElementById('beakerContainer');
+            const fractions = [...fractionSets[currentSet]];
+            
+            // Shuffle fractions for random starting positions
+            shuffleArray(fractions);
+            
+            container.innerHTML = '';
+            
+            fractions.forEach((item, index) => {
+                const beaker = document.createElement('div');
+                beaker.className = 'beaker beaker-container';
+                beaker.draggable = true;
+                beaker.dataset.fraction = item.fraction;
+                beaker.dataset.decimal = item.decimal;
+                beaker.id = `beaker-${index}`;
+                
+                const liquidHeight = Math.max(30, item.decimal * 140); // Increased minimum height
+                
+                beaker.innerHTML = `
+                    <div class="beaker-fraction">${item.fraction}</div>
+                    <div class="beaker-liquid" style="height: ${liquidHeight}px;"></div>
+                `;
+                
+                // Add drag event listeners
+                beaker.addEventListener('dragstart', handleDragStart);
+                beaker.addEventListener('dragend', handleDragEnd);
+                
+                // Add keyboard support
+                beaker.addEventListener('keydown', handleKeyDown);
+                beaker.tabIndex = 0;
+                
+                container.appendChild(beaker);
+            });
+        }
+
+        // Utility function to shuffle array
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // Generate drop zones with improved spacing
+        function generateDropZones() {
+            const container = document.getElementById('dropZoneContainer');
+            container.innerHTML = '';
+            
+            const positions = ['1st (Largest)', '2nd', '3rd', '4th (Smallest)'];
+            
+            positions.forEach((position, index) => {
+                const dropZone = document.createElement('div');
+                dropZone.className = 'drop-zone';
+                dropZone.dataset.position = index;
+                dropZone.id = `drop-zone-${index}`;
+                
+                dropZone.innerHTML = `
+                    <div class="drop-zone-label">${position}</div>
+                    <div class="text-text-secondary text-sm">Drop fraction here</div>
+                `;
+                
+                // Add drop event listeners
+                dropZone.addEventListener('dragover', handleDragOver);
+                dropZone.addEventListener('drop', handleDrop);
+                dropZone.addEventListener('dragleave', handleDragLeave);
+                
+                container.appendChild(dropZone);
+            });
+        }
+
+        // Drag and drop handlers
+        function handleDragStart(e) {
+            draggedElement = e.target;
+            e.target.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/html', e.target.outerHTML);
+        }
+
+        function handleDragEnd(e) {
+            e.target.classList.remove('dragging');
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            e.target.closest('.drop-zone').classList.add('drag-over');
+        }
+
+        function handleDragLeave(e) {
+            e.target.closest('.drop-zone').classList.remove('drag-over');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            const dropZone = e.target.closest('.drop-zone');
+            dropZone.classList.remove('drag-over');
+            
+            if (draggedElement && !dropZone.querySelector('.beaker')) {
+                // Clone the beaker and add to drop zone
+                const clonedBeaker = draggedElement.cloneNode(true);
+                clonedBeaker.draggable = false;
+                clonedBeaker.classList.remove('dragging');
+                clonedBeaker.classList.add('snap-animation');
+                
+                // Clear drop zone content and add beaker
+                dropZone.innerHTML = '';
+                dropZone.appendChild(clonedBeaker);
+                dropZone.classList.add('filled');
+                
+                // Remove original beaker
+                draggedElement.style.opacity = '0.3';
+                draggedElement.draggable = false;
+                
+                // Check if all zones are filled
+                setTimeout(() => {
+                    checkCompletion();
+                }, 300);
+            }
+        }
+
+        // Keyboard support
+        function handleKeyDown(e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                // Find first empty drop zone and place beaker there
+                const emptyZone = document.querySelector('.drop-zone:not(.filled)');
+                if (emptyZone) {
+                    const fakeDropEvent = {
+                        preventDefault: () => {},
+                        target: emptyZone
+                    };
+                    draggedElement = e.target;
+                    handleDrop(fakeDropEvent);
+                }
+            }
+        }
+
+        // Check if game is complete and validate order
+        function checkCompletion() {
+            const dropZones = document.querySelectorAll('.drop-zone');
+            const filledZones = Array.from(dropZones).filter(zone => zone.classList.contains('filled'));
+            
+            if (filledZones.length === 4) {
+                attemptCount++;
+                document.getElementById('attemptCounter').textContent = attemptCount;
+                
+                // Get placed fractions in order
+                const placedFractions = Array.from(dropZones).map(zone => {
+                    const beaker = zone.querySelector('.beaker');
+                    return beaker ? parseFloat(beaker.dataset.decimal) : null;
+                }).filter(val => val !== null);
+                
+                // Check if in descending order
+                const isCorrectOrder = placedFractions.every((val, index) => {
+                    return index === 0 || placedFractions[index - 1] >= val;
+                });
+                
+                if (isCorrectOrder) {
+                    showSuccess();
+                    isGameComplete = true;
+                } else {
+                    showError();
+                    // Allow retry after 3 seconds
+                    setTimeout(() => {
+                        resetCurrentAttempt();
+                    }, 3000);
+                }
+            }
+            
+            updateProgress();
+        }
+
+        // Show success animation
+        function showSuccess() {
+            const indicator = document.getElementById('successIndicator');
+            indicator.classList.add('show');
+            
+            // Create confetti
+            createConfetti();
+            
+            // Hide after 3 seconds
+            setTimeout(() => {
+                indicator.classList.remove('show');
+            }, 3000);
+            
+            updateProgress('success');
+        }
+
+        // Show enhanced error animation with clear message
+        function showError() {
+            const dropZones = document.querySelectorAll('.drop-zone.filled');
+            const errorIndicator = document.getElementById('errorIndicator');
+            const errorMessage = document.getElementById('errorMessage');
+            
+            // Show error shake animation
+            dropZones.forEach(zone => {
+                zone.classList.add('error-shake');
+                setTimeout(() => {
+                    zone.classList.remove('error-shake');
+                }, 500);
+            });
+            
+            // Show error message with random variation
+            const randomMessage = errorMessages[Math.floor(Math.random() * errorMessages.length)];
+            errorMessage.textContent = randomMessage;
+            
+            errorIndicator.classList.add('show');
+            
+            // Hide error indicator after 2.5 seconds
+            setTimeout(() => {
+                errorIndicator.classList.remove('show');
+            }, 2500);
+            
+            updateProgress('error');
+        }
+
+        // Create confetti animation
+        function createConfetti() {
+            const container = document.getElementById('celebrationConfetti');
+            const colors = ['#ff5722', '#4caf50', '#2196f3', '#ff9800', '#9c27b0', '#f44336'];
+            
+            for (let i = 0; i < 50; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti-piece';
+                confetti.style.left = Math.random() * 100 + '%';
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.animationDelay = Math.random() * 3 + 's';
+                confetti.style.animationDuration = (Math.random() * 2 + 2) + 's';
+                
+                container.appendChild(confetti);
+                
+                // Remove confetti after animation
+                setTimeout(() => {
+                    confetti.remove();
+                }, 5000);
+            }
+        }
+
+        // Enhanced reset function - shuffles beaker order
+        function resetCurrentAttempt() {
+            const dropZones = document.querySelectorAll('.drop-zone');
+            const beakers = document.querySelectorAll('.beaker');
+            
+            // Clear drop zones with improved spacing
+            dropZones.forEach(zone => {
+                zone.classList.remove('filled', 'drag-over');
+                const position = zone.dataset.position;
+                const positions = ['1st (Largest)', '2nd', '3rd', '4th (Smallest)'];
+                zone.innerHTML = `
+                    <div class="drop-zone-label">${positions[position]}</div>
+                    <div class="text-text-secondary text-sm">Drop fraction here</div>
+                `;
+            });
+            
+            // Restore beakers and shuffle them
+            beakers.forEach(beaker => {
+                beaker.style.opacity = '1';
+                beaker.draggable = true;
+            });
+            
+            // Shuffle the beakers by regenerating them
+            generateBeakers();
+        }
+
+        // Update progress text
+        function updateProgress(status = null) {
+            const progressText = document.getElementById('progressText');
+            const filledZones = document.querySelectorAll('.drop-zone.filled').length;
+            
+            if (status === 'success') {
+                progressText.textContent = 'Perfect! All fractions in correct order!';
+                progressText.className = 'text-xs text-success-600';
+            } else if (status === 'error') {
+                progressText.textContent = 'Review your order and try again!';
+                progressText.className = 'text-xs text-error-600';
+            } else if (filledZones === 0) {
+                progressText.textContent = 'Drag fractions to start';
+                progressText.className = 'text-xs text-text-secondary';
+            } else {
+                progressText.textContent = `${filledZones}/4 fractions placed`;
+                progressText.className = 'text-xs text-primary';
+            }
+        }
+
+        // Event listeners
+        document.getElementById('fractionSet').addEventListener('change', (e) => {
+            currentSet = e.target.value;
+            initGame();
+        });
+
+        // Enhanced reset button - shuffles beaker order
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            resetCurrentAttempt();
+            updateProgress();
+        });
+
+        // Enhanced new set button - random set from same category
+        document.getElementById('newSetBtn').addEventListener('click', () => {
+            const currentCategory = getCurrentCategory();
+            const availableSets = setCategories[currentCategory];
+            
+            // Get a different random set from the same category
+            let newSet;
+            do {
+                newSet = getRandomSetFromCategory(currentCategory);
+            } while (newSet === currentSet && availableSets.length > 1);
+            
+            currentSet = newSet;
+            
+            // Update the dropdown to reflect the new set
+            document.getElementById('fractionSet').value = currentSet;
+            
+            initGame();
+        });
+
+        // Initialize game on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            initGame();
+        });
+
+        // Enhanced touch support for mobile devices
+        let touchStartX, touchStartY;
+        let touchElement = null;
+
+        document.addEventListener('touchstart', (e) => {
+            const beaker = e.target.closest('.beaker');
+            if (beaker && beaker.draggable) {
+                touchElement = beaker;
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+                beaker.classList.add('dragging');
+            }
+        });
+
+        document.addEventListener('touchmove', (e) => {
+            if (touchElement) {
+                e.preventDefault();
+                const touch = e.touches[0];
+                touchElement.style.position = 'fixed';
+                touchElement.style.left = (touch.clientX - 60) + 'px';
+                touchElement.style.top = (touch.clientY - 90) + 'px';
+                touchElement.style.zIndex = '1000';
+            }
+        });
+
+        document.addEventListener('touchend', (e) => {
+            if (touchElement) {
+                const touch = e.changedTouches[0];
+                const elementBelow = document.elementFromPoint(touch.clientX, touch.clientY);
+                const dropZone = elementBelow?.closest('.drop-zone');
+                
+                if (dropZone && !dropZone.classList.contains('filled')) {
+                    draggedElement = touchElement;
+                    handleDrop({ preventDefault: () => {}, target: dropZone });
+                }
+                
+                // Reset touch element styles
+                touchElement.style.position = '';
+                touchElement.style.left = '';
+                touchElement.style.top = '';
+                touchElement.style.zIndex = '';
+                touchElement.classList.remove('dragging');
+                touchElement = null;
+            }
+        });
+    </script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/service-worker.js')
+                    .then(registration => {
+                        console.log('Service Worker registered successfully:', registration);
+                    })
+                    .catch(error => {
+                        console.log('Service Worker registration failed:', error);
+                    });
+            });
+        }
+    </script>
+<script id="dhws-dataInjector" src="../public/dhws-data-injector.js"></script>
+</body>
+</html>
