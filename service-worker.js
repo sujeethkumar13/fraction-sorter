@@ -6,8 +6,6 @@ const assetsToCache = [
   '/css/main.css',
   '/public/dhws-data-injector.js',
   '/public/favicon.ico',
-  '/public/icon-192.png',
-  '/public/icon-512.png',
   // Add all your font files here
   '/fonts/Nunito-SemiBold.woff2',
   '/fonts/Nunito-Bold.woff2',
